@@ -1,0 +1,48 @@
+@startuml 13-sequence-savings
+title eFinance - savings goals (sequence diagram)
+autonumber
+
+actor User as U
+participant "SavingsView.vue" as V
+participant SavingsGoalController as C
+participant WalletRepository as WR
+participant SavingsGoalRepository as SR
+
+== List ==
+U -> V : opens "Savings"
+V -> C : GET /api/user/savings-goals
+C -> WR : findAllByUserId(user.id)
+C -> C : keeps wallets that have a savingsGoal
+C --> V : 200 List<SavingsGoalResponse>\n{targetAmount, deadline, wallet, currency, currentBalance}
+V -> V : progress = balance / target,\ndays left, amount per month
+
+== New goal or edit ==
+U -> V : picks a wallet, target amount and deadline
+V -> C : POST /api/user/savings-goals\n{targetAmount, deadline, walletName}
+alt a field is missing / target <= 0
+  C --> V : 400 with an error message
+else
+  C -> WR : findByNameAndUserId(walletName, user.id)
+  alt wallet not found or not the user's
+    C --> V : 404 "Wallet not found"
+  else
+    C -> C : the wallet's existing goal or new SavingsGoal()
+    C -> SR : save(goal)
+    C -> C : wallet.savings = true\nwallet.savingsGoal = goal
+    C -> WR : save(wallet)
+    C --> V : 200 "Savings goal saved"
+  end
+end
+
+== Remove goal ==
+U -> V : "Remove goal" + confirm
+V -> C : DELETE /api/user/savings-goals/{walletId}
+alt wallet not the user's or has no goal
+  C --> V : 404 "Savings goal not found"
+else
+  C -> C : wallet.savingsGoal = null, savings = false
+  C -> WR : saveAndFlush(wallet)
+  C -> SR : delete(goal)
+  C --> V : 200 "Savings goal removed"
+end
+@enduml

@@ -1,0 +1,47 @@
+@startuml 06-sequence-protected-request
+title eFinance - protected request with a JWT (sequence diagram)
+autonumber
+
+participant "WalletsView.vue" as V
+participant "api.ts (axios)" as AX
+participant JWTAuthFilter as F
+participant JwtUtil as J
+participant AppUserDetailsService as UD
+participant SecurityContextHolder as CTX
+participant "SecurityConfig\nrules" as SC
+participant WalletController as C
+participant WalletRepository as WR
+
+V -> AX : api.get('/user/wallets')
+AX -> AX : interceptor adds\n"Authorization: Bearer <token>"
+AX -> F : GET /api/user/wallets
+F -> F : strips the "Bearer " prefix
+
+alt header present
+  F -> J : extractEmail(token)
+  alt token invalid or expired (JwtException)
+    J --> F : exception
+    F -> CTX : clearContext()
+  else token readable
+    J --> F : email (subject)
+    F -> UD : loadUserByUsername(email)
+    UD --> F : UserPrincipal
+    F -> J : validateToken(token, user)
+    J --> F : true / false
+    opt token valid and user not blocked
+      F -> CTX : setAuthentication(user, authorities)
+    end
+  end
+end
+
+F -> SC : filterChain.doFilter()
+alt authenticated with authority USER
+  SC -> C : forwards the request (/api/user/**)
+  C -> C : @PreAuthorize("hasAuthority('USER')")
+  C -> WR : findAllByUserId(user.id)
+  WR --> C : List<Wallet> (may be empty)
+  C --> V : 200 ApiResponse<List<WalletResponse>>
+else not authenticated or wrong role
+  SC --> V : 403 Forbidden
+end
+@enduml

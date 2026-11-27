@@ -1,0 +1,14 @@
+@startuml 10-states-wallet
+title eFinance - wallet states
+[*] --> Active : POST /api/user/wallets (savings = false)
+[*] --> Savings : POST /api/user/wallets (savings = true)
+Active --> Savings : POST /api/user/savings-goals\nor PUT /wallets/{id} (savings = true)
+Savings --> Active : DELETE /api/user/savings-goals/{walletId}\nor PUT /wallets/{id} (savings = false)
+Active --> Archived : PUT /wallets/{id}/archive
+Savings --> Archived : PUT /wallets/{id}/archive
+Active --> [*] : DELETE /wallets/{id}
+Savings --> [*] : DELETE /wallets/{id}\n(the savings goal is deleted too)
+Archived --> [*] : DELETE /wallets/{id}
+note right of Archived : there is no endpoint to unarchive;\nno new transactions or transfers allowed
+note left of Active : on delete, transfer links to transactions\nin other wallets are removed first
+@enduml

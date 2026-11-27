@@ -1,0 +1,43 @@
+@startuml 12-sequence-statistics
+title eFinance - income and expense statistics (sequence diagram)
+autonumber
+
+actor User as U
+participant "StatisticsView.vue" as V
+participant WalletController as WC
+participant StatisticsController as C
+participant WalletRepository as WR
+participant TransactionRepository as TR
+
+U -> V : opens "Statistics"
+V -> WC : GET /api/user/wallets
+WC -> WR : findAllByUserId(user.id)
+WC --> V : 200 List<WalletResponse>
+V -> V : selects the first wallet, period = this month
+
+loop whenever the wallet or period changes
+  V -> V : computes from and to\n(Today / Week / Month / Year / Custom)
+  V -> C : POST /api/user/statistics\n{from, to, walletName}
+  alt from or to missing
+    C --> V : 400 "Both dates are required"
+  else
+    C -> WR : findByNameAndUserId(walletName, user.id)
+    alt wallet not found or not the user's
+      C --> V : 404 "Wallet not found"
+    else
+      C -> TR : findByWalletAndPeriod(wallet.id, from, to)\n(from <= transactionDate <= to)
+      TR --> C : List<Transaction>
+      C --> V : 200 List<TransactionResponse> (may be empty)
+    end
+  end
+end
+
+note over V
+  calculated in the frontend from the filtered list
+  (category, minimum amount):
+  - income = sum of amounts > 0, expenses = sum of |amounts < 0|, net
+  - grouping by category with percentages (bar chart)
+  - top 10 expenses
+end note
+V --> U : shows the cards, charts and table
+@enduml

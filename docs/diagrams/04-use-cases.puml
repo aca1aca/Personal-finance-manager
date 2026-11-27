@@ -1,0 +1,77 @@
+@startuml 04-use-cases
+title eFinance - use case diagram
+left to right direction
+skinparam usecase {
+  BackgroundColor<<API only>> #EEEEEE
+  BorderColor<<API only>> #888888
+  FontColor<<API only>> #555555
+}
+
+actor "Visitor\n(not logged in)" as G
+actor "User" as U
+actor "Administrator" as A
+actor "Scheduler\n(every 60 s)" as T
+
+rectangle eFinance {
+  usecase "Sign up" as u1
+  usecase "Log in" as u2
+  usecase "See the number of users\non the landing page" as u3
+  usecase "Log out" as u0
+
+  usecase "Manage wallets\n(create, archive, delete,\nview a wallet's transactions)" as u4
+  usecase "Rename wallet /\nchange savings flag" <<API only>> as u4b
+  usecase "Add income or expense" as u5
+  usecase "Transfer between\nown wallets" as u6
+  usecase "Make a transaction\nrecurring" as u7
+  usecase "Stop a recurrence" <<API only>> as u7b
+  usecase "Personal categories\n(view, add)" as u8
+  usecase "Savings goals\n(set, edit, remove, progress)" as u9
+  usecase "Income and expense statistics\n(by period and category, top 10)" as u10
+  usecase "Browse transactions\n(today / last 7 days / range)" as u11
+
+  usecase "View users and\ntheir transactions" as u17
+  usecase "Block and unblock users" as u12
+  usecase "Notes about a user" as u13
+  usecase "Manage currencies and rates" as u14
+  usecase "Predefined categories\n(add, remove, restore, usage)" as u15
+  usecase "Dashboard\n(total balance, user stats, top 10)" as u16
+  usecase "Transaction monitoring\n(filters + sorting)" as u16b
+
+  usecase "Book due\nrecurring transactions" as u19
+}
+
+G -- u1
+G -- u2
+G -- u3
+
+U -- u0
+U -- u4
+U -- u4b
+U -- u5
+U -- u6
+U -- u7
+U -- u7b
+U -- u8
+U -- u9
+U -- u10
+U -- u11
+
+A -- u0
+A -- u17
+A -- u12
+A -- u13
+A -- u14
+A -- u15
+A -- u16
+A -- u16b
+
+T -- u19
+
+u7 ..> u11 : <<extend>>\n(click on a transaction)
+u19 ..> u5 : <<include>>\n(new occurrence)
+
+legend right
+  grey use cases have a backend endpoint
+  but no page in the frontend yet
+endlegend
+@enduml

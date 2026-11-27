@@ -1,0 +1,12 @@
+@startuml 09-states-transaction
+title eFinance - transaction states
+[*] --> Regular : POST /api/user/transactions\nor POST /api/user/transactions/transfer
+Regular --> Recurring : PUT /{id}/recurrence\n(DAILY / WEEKLY / MONTHLY)
+Recurring --> Recurring : PUT /{id}/recurrence\n(new frequency / end date)
+Recurring --> Regular : PUT /{id}/stop-recurrence
+Recurring --> Regular : scheduler: end date passed
+Recurring --> Processed : scheduler: nextPaymentDate <= today
+Processed --> [*]
+Regular --> [*] : wallet deleted\n(orphanRemoval)
+note right of Processed : the original becomes a regular transaction;\nthe new occurrence starts as Recurring\n(or Regular if the next date is after the end date)
+@enduml

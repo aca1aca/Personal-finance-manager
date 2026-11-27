@@ -1,0 +1,54 @@
+@startuml 05-sequence-login
+title eFinance - login (sequence diagram)
+autonumber
+
+actor User as U
+participant "LoginView.vue" as V
+participant "Pinia authStore" as S
+participant AuthController as AC
+participant AuthenticationManager as AM
+participant AppUserDetailsService as UD
+participant UserRepository as UR
+participant BCryptPasswordEncoder as PE
+participant JwtUtil as J
+
+U -> V : enters email and password
+V -> AC : POST /api/auth/login\n{email, password}
+note over V, AC : /api/auth/** is permitAll
+AC -> AM : authenticate(email, password)
+AM -> UD : loadUserByUsername(email)
+UD -> UR : findByEmail(email)
+UR --> UD : Optional<User>
+
+alt user does not exist
+  UD --> AM : UsernameNotFoundException
+  AM --> AC : BadCredentialsException
+  AC --> V : 401 "Wrong email or password"
+else user is blocked
+  UD --> AM : UserPrincipal (blocked = true)
+  AM -> AM : isAccountNonLocked() = false
+  AM --> AC : LockedException
+  AC --> V : 403 "Your account has been blocked"
+else wrong password
+  UD --> AM : UserPrincipal
+  AM -> PE : matches(password, stored hash)
+  PE --> AM : false
+  AM --> AC : BadCredentialsException
+  AC --> V : 401 "Wrong email or password"
+else successful login
+  UD --> AM : UserPrincipal (UserDetails)
+  AM -> PE : matches(password, stored hash)
+  PE --> AM : true
+  AM --> AC : Authentication with role
+  AC -> AC : SecurityContextHolder.setAuthentication(...)
+  AC -> UR : findByEmail(email)
+  AC -> UR : save(user) // lastActive = now
+  AC -> J : generateToken(email, role)
+  J --> AC : JWT (HS256, valid 1 h)
+  AC --> V : 200 ApiResponse<LoginResponse>\n{id, email, firstName, role, token}
+  V -> S : login(user)
+  S -> S : persist in localStorage
+  V -> V : router.push('/dashboard' or '/admin/dashboard')
+end
+note right of V : on an error the form shows\nthe backend's message
+@enduml

@@ -1,0 +1,10 @@
+@startuml 11-states-user
+title eFinance - user account states
+[*] --> Registered : POST /api/auth/register\n(role = USER)
+Registered --> LoggedIn : POST /api/auth/login\n(lastActive = now, JWT valid 1 h)
+LoggedIn --> Registered : log out or token expires after 1 h
+Registered --> Blocked : admin PUT /api/admin/users/{id}/block
+LoggedIn --> Blocked : admin PUT /api/admin/users/{id}/block
+Blocked --> Registered : admin PUT /api/admin/users/{id}/unblock
+note bottom of Blocked : isAccountNonLocked() = !blocked:\nlogin returns 403 "Your account has been blocked"\nand JWTAuthFilter ignores existing tokens.\nAn administrator cannot be blocked.
+@enduml

@@ -1,0 +1,60 @@
+@startuml 01-architecture
+title eFinance - system architecture (component diagram)
+skinparam componentStyle rectangle
+left to right direction
+
+package "Frontend: Vue 3 + Vite (port 5173, Node 20+)" {
+  [Views\nHome, Login, Register, Dashboard, Profile,\nWallets, Transactions, Categories, Statistics, Savings,\nAdmin: Users, Categories, Currencies, Dashboard] as V
+  [Components\nTransactionTable, LoadingSpinner] as COMP
+  [Vue Router\nrole guards (USER / ADMIN)] as R
+  [Pinia store auth.ts\nuser + token\n(persisted in localStorage)] as P
+  [api.ts (axios)\nbase URL /api,\nadds "Authorization: Bearer <token>"] as AX
+  R --> V
+  V --> COMP
+  V --> P
+  V --> AX
+  R --> P
+}
+
+package "Backend: Spring Boot 3.5 (port 9090)" {
+  package "Security" {
+    [CORS config\n(localhost:5173)] as CORS
+    [JWTAuthFilter\nOncePerRequestFilter\nstrips "Bearer ", ignores invalid tokens,\nrejects blocked users] as JF
+    [SecurityConfig\n/api/auth, /api/public, /h2: permitAll\n/api/user: USER, /api/admin: ADMIN\nanything else: authenticated] as SC
+    [JwtUtil\nHS256, 1 h, secret from\napplication.properties / JWT_SECRET] as JU
+    [AppUserDetailsService\nUserDetailsService] as UD
+  }
+  package "Controllers" {
+    [AuthController\n/api/auth] as C1
+    [PublicController\n/api/public] as C0
+    [WalletController, TransactionController,\nCategoryController, SavingsGoalController,\nStatisticsController\n/api/user] as C2
+    [AdminUserController, AdminCurrencyController,\nAdminCategoryController, AdminDashboardController\n/api/admin] as C3
+  }
+  [RecurringTransactionService\n@Scheduled every 60 s] as SCH
+  [DTOs (Java records)\n...Request / ...Response / ApiResponse] as DTO
+  [Spring Data JPA repositories] as REPO
+  [JPA entities + BaseAudit\nAuditConfig] as ENT
+}
+
+database "H2 in-memory\nmaindb + data.sql" as DB
+
+AX --> CORS : HTTP / JSON
+CORS --> JF
+JF --> JU
+JF --> UD
+JF --> SC
+SC --> C0
+SC --> C1
+SC --> C2
+SC --> C3
+C1 --> DTO
+C2 --> DTO
+C3 --> DTO
+C0 --> REPO
+C1 --> REPO
+C2 --> REPO
+C3 --> REPO
+SCH --> REPO
+REPO --> ENT
+ENT --> DB
+@enduml

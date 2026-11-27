@@ -1,0 +1,25 @@
+@startuml 08-activity-recurring
+title eFinance - processing recurring transactions (activity diagram)
+
+start
+note right : RecurringTransactionService\n@Scheduled(fixedRate = 60000) + @Transactional\nprocessDueTransactions()
+:findDueRecurring(today)\n(recurring = true AND nextPaymentDate <= today);
+while (More due transactions?) is (yes)
+  if (recurringEndDate before today?) then (yes)
+    :original.recurring = false\nsave(original);
+  else (no)
+    :next = original.nextOccurrence(today)\n(same name, amount, category, wallet; date = today);
+    :next.nextPaymentDate = frequency.next(today)\n(DAILY +1 day, WEEKLY +1 week, MONTHLY +1 month);
+    if (endDate set and endDate before nextPaymentDate?) then (yes)
+      :next.recurring = false;
+    else (no)
+      :next.recurring = true;
+    endif
+    :wallet.currentBalance += next.amount\nsave(wallet);
+    :save(next);
+    :original.recurring = false\nsave(original);
+  endif
+endwhile (no)
+stop
+note right : PUT /recurrence only accepts\nDAILY, WEEKLY or MONTHLY,\nso the frequency is always valid
+@enduml

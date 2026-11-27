@@ -1,0 +1,124 @@
+@startuml 02-class-diagram
+title eFinance - domain model (UML class diagram)
+hide empty members
+
+abstract class BaseAudit <<MappedSuperclass>> {
+  - createdAt : LocalDateTime  {@CreatedDate}
+  - updatedAt : LocalDateTime  {@LastModifiedDate}
+  - createdBy : String  {@CreatedBy}
+  - updatedBy : String  {@LastModifiedBy}
+}
+
+class User <<Entity>> {
+  - id : Long
+  - firstName : String
+  - lastName : String
+  - email : String {unique}
+  - password : String
+  - dateOfBirth : LocalDate
+  - role : Role
+  - imageUrl : String
+  - registrationDate : LocalDate
+  - blocked : boolean
+  - lastActive : LocalDateTime
+  - adminNote : String
+}
+
+class Wallet <<Entity>> {
+  - id : Long
+  - name : String
+  - initialBalance : BigDecimal
+  - currentBalance : BigDecimal
+  - createdDate : LocalDate
+  - savings : boolean
+  - archived : boolean
+  + getCurrencyCode() : String
+  + isOwnedBy(userId : Long) : boolean
+}
+
+class Currency <<Entity>> {
+  - id : Long
+  - code : String {unique}
+  - rateToEur : BigDecimal {precision 19, scale 6}
+}
+note right of Currency : rateToEur = value of one unit in EUR\n(EUR 1.00, USD 0.86, RSD 0.085)
+
+class Category <<Entity>> {
+  - id : Long
+  - name : String
+  - type : TransactionType
+  - predefined : boolean
+  + isGlobal() : boolean
+}
+note bottom of Category : owner = null means a global category\ncreated by an admin; it is offered to\nusers only while predefined = true
+
+class Transaction <<Entity>> {
+  - id : Long
+  - name : String
+  - amount : BigDecimal
+  - type : TransactionType
+  - transactionDate : LocalDate
+  - recurring : boolean
+  - frequency : Frequency
+  - recurringStartDate : LocalDate
+  - recurringEndDate : LocalDate
+  - nextPaymentDate : LocalDate
+  + nextOccurrence(today : LocalDate) : Transaction
+}
+note right of Transaction : expense amounts are negative
+
+class SavingsGoal <<Entity>> {
+  - id : Long
+  - targetAmount : BigDecimal
+  - deadline : LocalDate
+}
+note bottom of SavingsGoal : does not extend BaseAudit
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+}
+
+enum Frequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+  + next(from : LocalDate) : LocalDate
+  + {static} parse(value : String) : Frequency
+}
+
+class UserPrincipal <<UserDetails>> {
+  - id : Long
+  - email : String
+  - password : String
+  - role : String
+  - blocked : boolean
+  + getAuthorities() : [role]
+  + isAccountNonLocked() : !blocked
+}
+
+BaseAudit <|-- User
+BaseAudit <|-- Wallet
+BaseAudit <|-- Currency
+BaseAudit <|-- Category
+BaseAudit <|-- Transaction
+
+User "1" *-- "0..*" Wallet : wallets\n(cascade ALL)
+User "0..1" o-- "0..*" Category : categories\n(owner)
+Currency "1" <-- "0..*" Wallet : currency
+Wallet "1" *-- "0..*" Transaction : transactions\n(cascade ALL, orphanRemoval)
+Category "1" <-- "0..*" Transaction : category\n(no cascade)
+Wallet "0..1" --> "0..1" SavingsGoal : savingsGoal\n(@JoinColumn savings_goal_id)
+Transaction "0..1" --> "0..1" Transaction : linkedTransaction\n(transfer)
+
+User ..> Role
+Transaction ..> TransactionType
+Transaction ..> Frequency
+Category ..> TransactionType
+UserPrincipal ..> User : built from
+@enduml

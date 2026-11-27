@@ -1,0 +1,88 @@
+@startuml 03-er-diagram
+title eFinance - database schema (ER diagram, generated from the Hibernate DDL)
+hide circle
+skinparam linetype ortho
+
+entity USERS {
+  * id : bigint <<PK>> (identity)
+  --
+  first_name : varchar(255)
+  last_name : varchar(255)
+  email : varchar(255) <<UK>>
+  password : varchar(255) (BCrypt hash)
+  date_of_birth : date
+  role : enum ('ADMIN','USER')
+  image_url : varchar(255)
+  registration_date : date
+  blocked : boolean
+  last_active : timestamp
+  admin_note : varchar(255)
+  created_at (not null), updated_at, created_by, updated_by
+}
+
+entity WALLETS {
+  * id : bigint <<PK>> (identity)
+  --
+  name : varchar(255)
+  initial_balance : numeric(38,2)
+  current_balance : numeric(38,2)
+  created_date : date
+  savings : boolean
+  archived : boolean
+  currency_id : bigint <<FK>>
+  user_id : bigint <<FK>>
+  savings_goal_id : bigint <<FK>> <<UK>>
+  created_at (not null), updated_at, created_by, updated_by
+}
+
+entity CURRENCIES {
+  * id : bigint <<PK>> (identity)
+  --
+  code : varchar(255) <<UK>>
+  rate_to_eur : numeric(19,6)
+  created_at (not null), updated_at, created_by, updated_by
+}
+
+entity CATEGORIES {
+  * id : bigint <<PK>> (identity)
+  --
+  name : varchar(255)
+  type : enum ('EXPENSE','INCOME')
+  predefined : boolean
+  owner_id : bigint <<FK>> (NULL = global)
+  created_at (not null), updated_at, created_by, updated_by
+}
+
+entity TRANSACTIONS {
+  * id : bigint <<PK>> (identity)
+  --
+  name : varchar(255)
+  amount : numeric(38,2)
+  type : enum ('EXPENSE','INCOME')
+  transaction_date : date
+  recurring : boolean
+  frequency : enum ('DAILY','MONTHLY','WEEKLY')
+  recurring_start_date : date
+  recurring_end_date : date
+  next_payment_date : date
+  category_id : bigint <<FK>>
+  wallet_id : bigint <<FK>>
+  linked_transaction_id : bigint <<FK>> <<UK>>
+  created_at (not null), updated_at, created_by, updated_by
+}
+
+entity SAVINGS_GOALS {
+  * id : bigint <<PK>> (identity)
+  --
+  target_amount : numeric(38,2)
+  deadline : date
+}
+
+USERS ||--o{ WALLETS : user_id
+USERS |o--o{ CATEGORIES : owner_id
+CURRENCIES |o--o{ WALLETS : currency_id
+WALLETS |o--o{ TRANSACTIONS : wallet_id
+CATEGORIES |o--o{ TRANSACTIONS : category_id
+WALLETS |o--o| SAVINGS_GOALS : savings_goal_id
+TRANSACTIONS |o--o| TRANSACTIONS : linked_transaction_id
+@enduml
